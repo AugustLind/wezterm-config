@@ -1,4 +1,3 @@
-local gpu_adapters = require('utils.gpu-adapter')
 local backdrops = require('utils.backdrops')
 local theme = require('utils.theme')
 local colors = theme.colors()
@@ -8,10 +7,6 @@ local is_light = theme.is_light()
 return {
    max_fps = 60,
    front_end = 'OpenGL', ---@type 'WebGpu' | 'OpenGL' | 'Software'
-   webgpu_power_preference = 'LowPower',
-   webgpu_preferred_adapter = gpu_adapters:pick_best(),
-   -- webgpu_preferred_adapter = gpu_adapters:pick_manual('Dx12', 'IntegratedGpu'),
-   -- webgpu_preferred_adapter = gpu_adapters:pick_manual('Gl', 'Other'),
    underline_thickness = '1.5pt',
 
    -- cursor
@@ -52,7 +47,7 @@ return {
       bottom = 7.5,
    },
    adjust_window_size_when_changing_font_size = false,
-   window_close_confirmation = 'NeverPrompt',
+   window_close_confirmation = 'AlwaysPrompt',
    -- run under XWayland so GNOME draws its native titlebar (wezterm's own Wayland
    -- titlebar doesn't show up on GNOME): drag to move, drag to a screen edge to
    -- snap/tile, double-click to maximize
