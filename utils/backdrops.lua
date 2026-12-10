@@ -25,6 +25,7 @@ function BackDrops:init()
    local backdrops = {
       current_idx = 1,
       images = {},
+      images_loaded = false,
       images_dir = wezterm.config_dir .. '/backdrops/',
       no_bg = false,
    }
@@ -46,23 +47,29 @@ function BackDrops:set_images_dir(path)
    return self
 end
 
----**MUST BE RUN BEFORE ALL OTHER `BackDrops` methods**
----Sets the `images` after instantiating `BackDrops`.
----
---- INFO:
----   During the initial load of the config, this function can only invoked in `wezterm.lua`.
----   WezTerm's fs utility `glob` (used in this function) works by running on a spawned child process.
----   This throws a coroutine error if the function is invoked in outside of `wezterm.lua` in the -
----   initial load of the Terminal config.
+---Scan on first wallpaper use; cache even an empty directory.
 function BackDrops:scan_images_dir()
    self.images = wezterm.glob(self.images_dir .. GLOB_PATTERN)
+   self.images_loaded = true
    return self
+end
+
+---Load wallpapers only when an image operation needs them.
+---@private
+function BackDrops:_ensure_images()
+   if not self.images_loaded then
+      self:scan_images_dir()
+      if #self.images > 0 then
+         self.current_idx = math.random(#self.images)
+      end
+   end
 end
 
 ---Create the `background` options with the current image
 ---@private
 ---@return BackgroundLayer[]
 function BackDrops:_gen_opts()
+   self:_ensure_images()
    local bg_opts = {}
 
    if #self.images > 0 then
@@ -128,6 +135,7 @@ end
 ---Convert the `images` array to a table of `InputSelector` choices
 ---see: https://wezfurlong.org/wezterm/config/lua/keyassignment/InputSelector.html
 function BackDrops:choices()
+   self:_ensure_images()
    local choices = {}
    for idx, file in ipairs(self.images) do
       table.insert(choices, {
@@ -142,7 +150,10 @@ end
 ---Pass in `Window` object to override the current window options
 ---@param window Window? WezTerm `Window` see: https://wezfurlong.org/wezterm/config/lua/window/index.html
 function BackDrops:random(window)
-   self.current_idx = math.random(#self.images)
+   self:_ensure_images()
+   if #self.images > 0 then
+      self.current_idx = math.random(#self.images)
+   end
 
    if window ~= nil then
       self:_set_opt(window, self:_gen_opts())
@@ -152,6 +163,7 @@ end
 ---Cycle the loaded `files` and select the next background
 ---@param window Window WezTerm `Window` see: https://wezfurlong.org/wezterm/config/lua/window/index.html
 function BackDrops:cycle_forward(window)
+   self:_ensure_images()
    if self.current_idx == #self.images then
       self.current_idx = 1
    else
@@ -163,6 +175,7 @@ end
 ---Cycle the loaded `files` and select the previous background
 ---@param window Window WezTerm `Window` see: https://wezfurlong.org/wezterm/config/lua/window/index.html
 function BackDrops:cycle_back(window)
+   self:_ensure_images()
    if self.current_idx == 1 then
       self.current_idx = #self.images
    else
@@ -175,6 +188,7 @@ end
 ---@param window Window WezTerm `Window` see: https://wezfurlong.org/wezterm/config/lua/window/index.html
 ---@param idx number index of the `files` array
 function BackDrops:set_img(window, idx)
+   self:_ensure_images()
    if idx > #self.images or idx < 0 then
       wezterm.log_error('Index out of range')
       return
